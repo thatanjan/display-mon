@@ -1,11 +1,9 @@
-"""Helpers for locating data files (UI XML, icons) during development."""
+"""Helpers for locating data files (icons) during development."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-
-from gi.repository import Adw, Gtk
 
 
 def data_dir() -> Path:
@@ -23,14 +21,3 @@ def data_dir() -> Path:
         return installed
 
     raise FileNotFoundError("Could not locate the display-mon data directory")
-
-
-def load_ui(name: str) -> Gtk.Builder:
-    """Load ``data/ui/<name>.ui`` with Gtk.Builder.
-
-    ``Adw.init()`` registers all libadwaita GTypes with the GObject type
-    system; without it, GtkBuilder cannot resolve ``Adw*`` class names.
-    """
-    Adw.init()
-    path = data_dir() / "ui" / f"{name}.ui"
-    return Gtk.Builder.new_from_file(str(path))

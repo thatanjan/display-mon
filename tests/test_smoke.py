@@ -1,6 +1,6 @@
 """Smoke tests: import checks and data-file integrity (no display needed)."""
 
-import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
@@ -10,20 +10,15 @@ def test_imports():
     from displaymon import app, main, util, window  # noqa: F401
 
 
-def test_util_module_imports_gi():
+def test_no_ui_xml_left():
+    assert not (Path(__file__).resolve().parents[1] / "data" / "ui").exists()
+
+
+def test_util_data_dir():
     pytest.importorskip("gi")
-    from displaymon.util import data_dir, load_ui
+    from displaymon.util import data_dir
 
-    d = data_dir()
-    assert (d / "ui" / "window.ui").is_file()
-
-
-def test_window_ui_is_valid_xml():
-    from pathlib import Path
-
-    ui = Path(__file__).resolve().parents[1] / "data" / "ui" / "window.ui"
-    root = ET.parse(ui).getroot()
-    assert root.tag == "interface"
+    assert (data_dir() / "icons").is_dir()
 
 
 def test_app_id_shape():

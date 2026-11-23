@@ -38,12 +38,11 @@ Useful flags:
 
 ```
 data/
-  ui/window.ui          # declarative UI, loaded with Gtk.Builder
   icons/hicolor/...     # app icon (dev search path added at startup)
 src/displaymon/
   main.py               # entry point / argument parsing
   app.py                # Adw.Application: actions, accelerators, about dialog
-  window.py             # Adw.ApplicationWindow + .ui loading
+  window.py             # MainWindow: widget tree built in pure Python
   util.py               # data-file lookup helpers
 tests/                  # pytest smoke tests
 pyproject.toml          # metadata + `display-mon` console script
@@ -51,15 +50,11 @@ pyproject.toml          # metadata + `display-mon` console script
 
 ## Development notes
 
-- **UI**: edit `data/ui/window.ui`. It uses the `Gtk.Template` pattern:
-  the root is `<template class="MainWindow" parent="AdwApplicationWindow">`.
-  Widgets with an `id` in the XML appear as `Gtk.Template.Child()` attributes
-  on `MainWindow`, and `<signal handler="on_refresh"/>` binds to a method
-  decorated with `@Gtk.Template.Callback()`.
-- **libadwaita types in XML**: `Adw.init()` (called once in `window.py`)
-  registers all `Adw*` GTypes so GtkBuilder can resolve them by name.
-- **Toasts**: add via `self.toast_overlay.add_toast(Adw.Toast.new("..."))`
-  (the window content is wrapped in an `AdwToastOverlay`).
+- **UI**: pure Python, no `.ui` XML. Build widgets in `window.py`; dynamic
+  content (e.g. rows from `ddcutil` output) is appended in loops. Run
+  `ddcutil` through `Gio.Subprocess` so the UI never blocks.
+- **Toasts**: `self._toast_overlay.add_toast(Adw.Toast.new("..."))` — the
+  window content is wrapped in an `AdwToastOverlay`.
 - **Styling**: libadwaita handles theming (light/dark follows the system).
   Add custom CSS under `data/style.css` and load it with `Gtk.CssProvider`.
 - **Wayland specifics**: GTK 4 is Wayland-native; no X11 backend needed.
