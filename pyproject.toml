@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "display-mon"
+version = "0.1.0"
+description = "Native Wayland app built with Python, GTK 4 and libadwaita"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+# NOTE: PyGObject (gi) and the GTK4/libadwaita typelibs come from the SYSTEM
+# packages, not from PyPI. The venv is created with --system-site-packages.
+# On Debian/Ubuntu: sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+# On Fedora: sudo dnf install python3-pygobject gtk4 libadwaita
+# On Arch: sudo pacman -S python-gobject gtk4 libadwaita
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+display-mon = "displaymon.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
