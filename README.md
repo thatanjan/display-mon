@@ -53,6 +53,8 @@ pyproject.toml          # metadata + `display-mon` console script
 - **UI**: pure Python, no `.ui` XML. Build widgets in `window.py`; dynamic
   content (e.g. rows from `ddcutil` output) is appended in loops. Run
   `ddcutil` through `Gio.Subprocess` so the UI never blocks.
+- **Gotcha**: set `Adw.ApplicationWindow` content with `self.set_content(widget)`.
+  `Gtk.Window.set_child()` aborts at runtime on Adw windows.
 - **Toasts**: `self._toast_overlay.add_toast(Adw.Toast.new("..."))` — the
   window content is wrapped in an `AdwToastOverlay`.
 - **Styling**: libadwaita handles theming (light/dark follows the system).
