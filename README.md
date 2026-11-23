@@ -16,6 +16,7 @@ A Linux system with a Wayland session and these *system* packages (not pip):
 
 ```bash
 ./run.sh                 # creates .venv on first run, installs, launches
+./dev.sh                 # auto-restart on changes to src/, data/, tests/ (needs inotify-tools)
 ```
 
 Or manually:
