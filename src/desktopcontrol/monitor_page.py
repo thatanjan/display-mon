@@ -9,7 +9,7 @@ import gi
 from . import wlr
 
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Adw, Gdk, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Adw, Gdk, GObject, Gtk, Pango, PangoCairo  # noqa: E402
 
 _PAD = 28.0
 _MIN_ZOOM = 0.02
@@ -24,7 +24,13 @@ def _rgba(cr, r, g, b, a=1.0):
 class LayoutCanvas(Gtk.DrawingArea):
     """Draws enabled outputs as rectangles, positioned and sized like the
     real desktop. Zoom is a px-per-screen-px factor; fit computes it from
-    the allocation."""
+    the allocation. Clicking a rectangle selects it (emits
+    "output-selected" with the wlr.Output)."""
+
+    __gsignals__ = {
+        "output-selected": (GObject.SignalFlags.RUN_FIRST, None,
+                            (GObject.TYPE_PYOBJECT,)),
+    }
 
     def __init__(self) -> None:
         super().__init__()
@@ -34,6 +40,8 @@ class LayoutCanvas(Gtk.DrawingArea):
         self._error: str | None = None
         self._content_w = 300.0
         self._content_h = 200.0
+        self._selected: wlr.Output | None = None
+        self._hit_rects: list[tuple[wlr.Output, float, float, float, float]] = []
         self.set_draw_func(self._draw)
 
         ctrl = Gtk.EventControllerScroll.new(
@@ -43,13 +51,31 @@ class LayoutCanvas(Gtk.DrawingArea):
         ctrl.connect("scroll", self._on_scroll)
         self.add_controller(ctrl)
 
+        click = Gtk.GestureClick.new()
+        click.connect("pressed", self._on_click)
+        self.add_controller(click)
+
     # --- public API -----------------------------------------------------
 
     def set_outputs(self, outputs: list[wlr.Output]) -> None:
         self._outputs = [o for o in outputs if o.enabled and o.current]
         self._error = None
         self._needs_fit = True
+        # Default selection: leftmost (topmost on tie), like reading order.
+        self._selected = min(
+            self._outputs, key=lambda o: (o.position[0], o.position[1]),
+            default=None,
+        )
         self._recalc()
+        if self._selected is not None:
+            self.emit("output-selected", self._selected)
+
+    def select(self, output: wlr.Output) -> None:
+        if output is self._selected:
+            return
+        self._selected = output
+        self.queue_draw()
+        self.emit("output-selected", output)
 
     def set_error(self, message: str) -> None:
         self._outputs = []
@@ -113,6 +139,13 @@ class LayoutCanvas(Gtk.DrawingArea):
         self._set_zoom(self._zoom * math.exp(-dy * 0.004))
         return True
 
+    def _on_click(self, _gesture, _n_press, x, y) -> None:
+        # Later-drawn (smaller/overlapping) rects win: iterate in reverse.
+        for output, rx, ry, rw, rh in reversed(self._hit_rects):
+            if rx <= x <= rx + rw and ry <= y <= ry + rh:
+                self.select(output)
+                return
+
     def _draw(self, _area, cr, width, height) -> None:
         ctx = self.get_style_context()
         ok, accent = ctx.lookup_color("accent_bg_color")
@@ -123,6 +156,10 @@ class LayoutCanvas(Gtk.DrawingArea):
         if not ok:
             fg = Gdk.RGBA()
             fg.parse("#000000")
+        ok, accent_fg = ctx.lookup_color("accent_fg_color")
+        if not ok:
+            accent_fg = Gdk.RGBA()
+            accent_fg.parse("#ffffff")
 
         box = self._bbox()
         if box is None:
@@ -144,19 +181,24 @@ class LayoutCanvas(Gtk.DrawingArea):
         oy = max(_PAD, (height - bh * self._zoom) / 2.0)
 
         layout = PangoCairo.create_layout(cr)
+        self._hit_rects = []
 
         for o in self._outputs:
             x = ox + (o.position[0] - minx) * self._zoom
             y = oy + (o.position[1] - miny) * self._zoom
             w = o.current.width * self._zoom
             h = o.current.height * self._zoom
+            self._hit_rects.append((o, x, y, w, h))
 
             # rectangle
-            cr.set_line_width(2.0)
+            cr.set_line_width(4.0 if o is self._selected else 2.0)
             _rgba(cr, accent.red, accent.green, accent.blue, 0.85)
             cr.rectangle(x, y, w, h)
             cr.fill_preserve()
-            _rgba(cr, accent.red, accent.green, accent.blue, 1.0)
+            if o is self._selected:
+                _rgba(cr, accent_fg.red, accent_fg.green, accent_fg.blue, 1.0)
+            else:
+                _rgba(cr, accent.red, accent.green, accent.blue, 1.0)
             cr.stroke()
 
             # labels: model / connector / res @ hz
@@ -177,7 +219,7 @@ class LayoutCanvas(Gtk.DrawingArea):
 
             if block_w <= w - 12 and block_h <= h - 12:
                 tx, ty = x + (w - block_w) / 2.0, y + (h - block_h) / 2.0
-                _rgba(cr, 1, 1, 1, 1)
+                _rgba(cr, accent_fg.red, accent_fg.green, accent_fg.blue, 1.0)
             else:  # too small: connector under the rectangle
                 lines = [(o.name, "Sans 8")]
                 layout.set_font_description(Pango.FontDescription("Sans 8"))
@@ -207,13 +249,40 @@ class LayoutCanvas(Gtk.DrawingArea):
         PangoCairo.show_layout(cr, layout)
 
 
+def _aspect_ratio(w: int, h: int) -> str:
+    g = math.gcd(w, h) or 1
+    aw, ah = w // g, h // g
+    if aw > 21 or ah > 12:  # odd mode: fall back to decimal
+        return f"{w / h:.2f}:1"
+    return f"{aw}:{ah}"
+
+
 class MonitorControlPage(Adw.PreferencesPage):
-    """Preferences page with one card: the display layout + zoom controls."""
+    """Preferences page: display-layout card + selected-monitor info card."""
+
+    _INFO_ROWS = (
+        ("connection", "Connection"),
+        ("manufacturer", "Manufacturer"),
+        ("model", "Model"),
+        ("serial", "Serial"),
+        ("resolution", "Resolution"),
+        ("refresh", "Refresh Rate"),
+        ("native", "Native Mode (EDID preferred)"),
+        ("max_refresh", "Max Refresh"),
+        ("scale", "Scale"),
+        ("position", "Position"),
+        ("transform", "Transform"),
+        ("panel", "Panel Size"),
+        ("adaptive_sync", "Adaptive Sync"),
+        ("hdr", "HDR"),
+        ("edid", "EDID Manufacturer / Date"),
+    )
 
     def __init__(self) -> None:
         super().__init__()
 
         self._canvas = LayoutCanvas()
+        self._edid_cache: dict[str, dict | None] = {}
 
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -224,7 +293,8 @@ class MonitorControlPage(Adw.PreferencesPage):
 
         group = Adw.PreferencesGroup(
             title="Display Layout",
-            description="Monitor arrangement from wlr-randr. Ctrl+scroll to zoom.",
+            description="Monitor arrangement from wlr-randr. "
+                        "Click a monitor to inspect it. Ctrl+scroll to zoom.",
         )
 
         controls = Gtk.Box(spacing=6)
@@ -242,6 +312,26 @@ class MonitorControlPage(Adw.PreferencesPage):
         group.add(scrolled)
         self.add(group)
 
+        # --- selected monitor info ---
+        info_group = Adw.PreferencesGroup(
+            title="Monitor Information",
+            description="Static panel details from wlr-randr and EDID "
+                        "(not changeable via DDC).",
+        )
+        self._rows: dict[str, tuple[Adw.ActionRow, Gtk.Label]] = {}
+        for key, title in self._INFO_ROWS:
+            row = Adw.ActionRow(title=title)
+            row.set_activatable(False)
+            value = Gtk.Label(label="—")
+            value.set_ellipsize(Pango.EllipsizeMode.END)
+            value.set_max_width_chars(34)
+            value.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(value)
+            self._rows[key] = (row, value)
+            info_group.add(row)
+        self.add(info_group)
+
+        self._canvas.connect("output-selected", self._on_output_selected)
         wlr.fetch_outputs_async(self._on_outputs)
 
     def _on_outputs(self, outputs: list[wlr.Output], error: str | None) -> None:
@@ -249,3 +339,58 @@ class MonitorControlPage(Adw.PreferencesPage):
             self._canvas.set_error(error)
         else:
             self._canvas.set_outputs(outputs)
+
+    def _set_row(self, key: str, value: str, dim: bool = False) -> None:
+        _row, label = self._rows[key]
+        label.set_text(value)
+        if dim:
+            label.add_css_class("dim-label")
+        else:
+            label.remove_css_class("dim-label")
+
+    def _on_output_selected(self, _canvas, output: wlr.Output) -> None:
+        self._set_row("connection", output.name)
+        self._set_row("manufacturer", output.make or "—")
+        self._set_row("model", output.model or "—")
+        self._set_row("serial", output.serial or "—")
+
+        cur = output.current
+        self._set_row("resolution", f"{cur.width}×{cur.height}")
+        self._set_row("refresh", f"{cur.refresh:.2f} Hz")
+        pref = output.preferred
+        self._set_row(
+            "native",
+            f"{pref.width}×{pref.height} @ {pref.refresh:.0f} Hz" if pref else "—",
+            dim=pref is None,
+        )
+        mr = output.max_refresh
+        self._set_row("max_refresh", f"{mr:.0f} Hz" if mr else "—")
+        self._set_row("scale", f"{output.scale:g}×")
+        self._set_row("position", f"{output.position[0]}, {output.position[1]}")
+        self._set_row("transform", output.transform)
+
+        if output.physical_size:
+            pw, ph = output.physical_size
+            diag = math.hypot(pw, ph) / 25.4
+            self._set_row(
+                "panel",
+                f"{pw}×{ph} mm · {diag:.1f}\" · {_aspect_ratio(cur.width, cur.height)}",
+            )
+        else:
+            self._set_row("panel", "Unknown", dim=True)
+
+        if output.adaptive_sync is None:
+            self._set_row("adaptive_sync", "Unavailable", dim=True)
+        else:
+            self._set_row("adaptive_sync", "On" if output.adaptive_sync else "Off")
+
+        if output.name not in self._edid_cache:
+            self._edid_cache[output.name] = wlr.read_edid(output.name)
+        edid = self._edid_cache[output.name]
+        if edid is None:
+            self._set_row("hdr", "Unknown", dim=True)
+            self._set_row("edid", "Unknown", dim=True)
+        else:
+            self._set_row("hdr", ", ".join(edid["hdr"]) if edid["hdr"] else "None")
+            parts = " · ".join(p for p in (edid["mfg"], edid["date"]) if p)
+            self._set_row("edid", parts or "—")
