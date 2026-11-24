@@ -1,8 +1,8 @@
-"""The main application window, built entirely in Python."""
+"""The main application window: collapsible sidebar + page stack."""
 
 from __future__ import annotations
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GObject, Gtk
 
 
 def _build_menu() -> Gio.MenuModel:
@@ -15,53 +15,85 @@ def _build_menu() -> Gio.MenuModel:
 
 
 class MainWindow(Adw.ApplicationWindow):
-    """Main window. Widget tree built in code; DDC-driven UI goes here too."""
+    """Window shell. Each subsystem (monitor, later bluetooth/wifi) is one
+    sidebar row + one page in the view stack."""
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
         self.set_title("display-mon")
-        self.set_default_size(800, 560)
+        self.set_default_size(960, 600)
 
-        # Toasts render over the whole window.
-        self._toast_overlay = Adw.ToastOverlay()
+        # Created first: row selection below already uses it.
+        self._split = Adw.OverlaySplitView(
+            min_sidebar_width=220,
+            sidebar_width_fraction=0.25,
+        )
 
-        toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar()
+        # --- page stack (content side) ---
+        self._view_stack = Adw.ViewStack()
+        monitor_page = Adw.StatusPage(
+            icon_name="video-display-symbolic",
+            title="Monitor Control",
+            description="DDC/CI backend coming soon.",
+        )
+        self._view_stack.add_titled(monitor_page, "monitor", "Monitor Control")
+
+        # --- sidebar ---
+        nav_list = Gtk.ListBox(css_classes=["navigation"])
+        nav_list.set_margin_top(6)
+        nav_list.set_margin_bottom(6)
+        nav_list.set_margin_start(6)
+        nav_list.set_margin_end(6)
+        nav_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+
+        monitor_row_box = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6,
+                                  margin_start=12, margin_end=12)
+        monitor_row_box.append(Gtk.Image(icon_name="video-display-symbolic"))
+        monitor_row_box.append(Gtk.Label(label="Monitor Control", xalign=0))
+        monitor_row = Gtk.ListBoxRow(child=monitor_row_box)
+        monitor_row.set_name("monitor")
+        nav_list.append(monitor_row)
+        nav_list.connect("row-selected", self._on_row_selected)
+        nav_list.select_row(monitor_row)
+
+        sidebar_bar = Adw.HeaderBar()
+        sidebar_bar.set_title_widget(Adw.WindowTitle(title="display-mon"))
+        sidebar_toolbar = Adw.ToolbarView()
+        sidebar_toolbar.add_top_bar(sidebar_bar)
+        sidebar_toolbar.set_content(nav_list)
+
+        # --- split view ---
+        split = self._split
+        split.set_sidebar(sidebar_toolbar)
+
+        content_bar = Adw.HeaderBar()
+        toggle = Gtk.ToggleButton(icon_name="sidebar-show-symbolic",
+                                  tooltip_text="Toggle sidebar")
+        split.bind_property(
+            "show-sidebar", toggle, "active",
+            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
+        )
+        content_bar.pack_start(toggle)
 
         menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic", primary=True)
         menu_button.set_tooltip_text("Menu")
         menu_button.set_menu_model(_build_menu())
-        header.pack_end(menu_button)
+        content_bar.pack_end(menu_button)
 
-        toolbar.add_top_bar(header)
+        content_toolbar = Adw.ToolbarView()
+        content_toolbar.add_top_bar(content_bar)
+        content_toolbar.set_content(self._view_stack)
+        split.set_content(content_toolbar)
 
-        status = Adw.StatusPage(
-            icon_name="video-display-symbolic",
-            title="display-mon",
-            description="A native Wayland app scaffold — GTK 4 + libadwaita + Python.",
-        )
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.set_halign(Gtk.Align.CENTER)
-
-        self._status_label = Gtk.Label(label="Project scaffold ready.")
-        box.append(self._status_label)
-
-        refresh = Gtk.Button(label="_Refresh")
-        refresh.set_use_underline(True)
-        refresh.set_halign(Gtk.Align.CENTER)
-        refresh.connect("clicked", self._on_refresh)
-        box.append(refresh)
-
-        status.set_child(box)
-        toolbar.set_content(status)
-        self._toast_overlay.set_child(toolbar)
+        toast_overlay = Adw.ToastOverlay()
+        toast_overlay.set_child(split)
         # AdwWindow API: content, NOT Gtk.Window.set_child (aborts at runtime).
-        self.set_content(self._toast_overlay)
+        self.set_content(toast_overlay)
 
-        self._toast_overlay.add_toast(Adw.Toast.new("Hello, Wayland!"))
-
-    def _on_refresh(self, *_user_data) -> None:
-        """Example callback: show current time in the status label."""
-        now = GLib.DateTime.new_now_local().format("%H:%M:%S")
-        self._status_label.set_text(f"Refreshed at {now}")
+    def _on_row_selected(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
+        if row is None:
+            return
+        self._view_stack.set_visible_child_name(row.get_name())
+        # In collapsed (narrow) mode, picking a page hides the sidebar again.
+        if self._split.get_collapsed():
+            self._split.set_show_sidebar(False)
