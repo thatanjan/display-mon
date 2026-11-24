@@ -264,18 +264,13 @@ class MonitorControlPage(Adw.PreferencesPage):
         ("connection", "Connection"),
         ("manufacturer", "Manufacturer"),
         ("model", "Model"),
-        ("serial", "Serial"),
         ("resolution", "Resolution"),
         ("refresh", "Refresh Rate"),
-        ("native", "Native Mode (EDID preferred)"),
-        ("max_refresh", "Max Refresh"),
         ("scale", "Scale"),
-        ("position", "Position"),
         ("transform", "Transform"),
         ("panel", "Panel Size"),
         ("adaptive_sync", "Adaptive Sync"),
         ("hdr", "HDR"),
-        ("edid", "EDID Manufacturer / Date"),
     )
 
     def __init__(self) -> None:
@@ -352,21 +347,11 @@ class MonitorControlPage(Adw.PreferencesPage):
         self._set_row("connection", output.name)
         self._set_row("manufacturer", output.make or "—")
         self._set_row("model", output.model or "—")
-        self._set_row("serial", output.serial or "—")
 
         cur = output.current
         self._set_row("resolution", f"{cur.width}×{cur.height}")
         self._set_row("refresh", f"{cur.refresh:.2f} Hz")
-        pref = output.preferred
-        self._set_row(
-            "native",
-            f"{pref.width}×{pref.height} @ {pref.refresh:.0f} Hz" if pref else "—",
-            dim=pref is None,
-        )
-        mr = output.max_refresh
-        self._set_row("max_refresh", f"{mr:.0f} Hz" if mr else "—")
         self._set_row("scale", f"{output.scale:g}×")
-        self._set_row("position", f"{output.position[0]}, {output.position[1]}")
         self._set_row("transform", output.transform)
 
         if output.physical_size:
@@ -389,8 +374,5 @@ class MonitorControlPage(Adw.PreferencesPage):
         edid = self._edid_cache[output.name]
         if edid is None:
             self._set_row("hdr", "Unknown", dim=True)
-            self._set_row("edid", "Unknown", dim=True)
         else:
             self._set_row("hdr", ", ".join(edid["hdr"]) if edid["hdr"] else "None")
-            parts = " · ".join(p for p in (edid["mfg"], edid["date"]) if p)
-            self._set_row("edid", parts or "—")
