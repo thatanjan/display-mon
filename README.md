@@ -1,4 +1,4 @@
-# display-mon
+# Desktop-Control
 
 A native Wayland Linux app scaffold: **Python + GTK 4 + libadwaita** (PyGObject).
 
@@ -24,14 +24,14 @@ Or manually:
 ```bash
 python3 -m venv --system-site-packages .venv   # system-site-packages: PyGObject lives on the system
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m displaymon
+.venv/bin/python -m desktopcontrol
 ```
 
 Useful flags:
 
 ```bash
-.venv/bin/python -m displaymon --version
-.venv/bin/python -m displaymon --app-id dev.anjan.displaymon.Debug  # separate instance for dev
+.venv/bin/python -m desktopcontrol --version
+.venv/bin/python -m desktopcontrol --app-id dev.anjan.desktopcontrol.Debug  # separate instance for dev
 ```
 
 ## Layout
@@ -39,13 +39,13 @@ Useful flags:
 ```
 data/
   icons/hicolor/...     # app icon (dev search path added at startup)
-src/displaymon/
+src/desktopcontrol/
   main.py               # entry point / argument parsing
   app.py                # Adw.Application: actions, accelerators, about dialog
   window.py             # MainWindow: widget tree built in pure Python
   util.py               # data-file lookup helpers
 tests/                  # pytest smoke tests
-pyproject.toml          # metadata + `display-mon` console script
+pyproject.toml          # metadata + `desktop-control` console script
 ```
 
 ## Development notes

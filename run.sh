@@ -9,4 +9,4 @@ if [[ ! -d .venv ]]; then
     .venv/bin/pip install --quiet -e ".[dev]"
 fi
 
-exec .venv/bin/python -m displaymon "$@"
+exec .venv/bin/python -m desktopcontrol "$@"

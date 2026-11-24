@@ -1,4 +1,4 @@
-"""Allow ``python -m displaymon``."""
+"""Allow ``python -m desktopcontrol``."""
 
 import sys
 

@@ -10,7 +10,7 @@ cleanup() { [[ -n "$PID" ]] && kill "$PID" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 start() {
-    .venv/bin/python -m displaymon &
+    .venv/bin/python -m desktopcontrol &
     PID=$!
     echo "started (pid $PID)"
 }

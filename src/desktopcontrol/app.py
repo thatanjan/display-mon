@@ -50,8 +50,8 @@ class DisplayMonApp(Adw.Application):
 
     def _on_about(self, _action: Gio.Action, _param: GLib.Variant | None) -> None:
         dialog = Adw.AboutWindow(transient_for=self.get_active_window())
-        dialog.set_application_name("display-mon")
-        dialog.set_application_icon("io.github.displaymon")
+        dialog.set_application_name("Desktop-Control")
+        dialog.set_application_icon("io.github.desktopcontrol")
         dialog.set_version("0.1.0")
         dialog.set_developer_name("anjan")
         dialog.add_link_section("https://wayland.freedesktop.org/")

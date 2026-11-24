@@ -8,7 +8,7 @@ from gi.repository import Adw, Gio, GObject, Gtk
 def _build_menu() -> Gio.MenuModel:
     menu = Gio.Menu()
     section = Gio.Menu()
-    section.append("_About display-mon", "app.about")
+    section.append("_About Desktop-Control", "app.about")
     section.append("_Quit", "app.quit")
     menu.append_section(None, section)
     return menu
@@ -20,7 +20,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
-        self.set_title("display-mon")
+        self.set_title("Desktop-Control")
         self.set_default_size(960, 600)
 
         # Created first: row selection below already uses it.
@@ -57,7 +57,7 @@ class MainWindow(Adw.ApplicationWindow):
         nav_list.select_row(monitor_row)
 
         sidebar_bar = Adw.HeaderBar()
-        sidebar_bar.set_title_widget(Adw.WindowTitle(title="display-mon"))
+        sidebar_bar.set_title_widget(Adw.WindowTitle(title="Desktop-Control"))
         sidebar_toolbar = Adw.ToolbarView()
         sidebar_toolbar.add_top_bar(sidebar_bar)
         sidebar_toolbar.set_content(nav_list)

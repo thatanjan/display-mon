@@ -10,11 +10,11 @@ from gi.repository import Gio
 from . import __version__
 from .app import DisplayMonApp
 
-APP_ID = "io.github.displaymon"
+APP_ID = "io.github.desktopcontrol"
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="display-mon", description="display-mon")
+    parser = argparse.ArgumentParser(prog="desktop-control", description="desktop-control")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "--app-id",
