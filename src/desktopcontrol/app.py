@@ -8,7 +8,7 @@ from .util import data_dir
 from .window import MainWindow
 
 
-class DisplayMonApp(Adw.Application):
+class DesktopControlApp(Adw.Application):
     """Top-level application object."""
 
     def __init__(self, application_id: str, flags: Gio.ApplicationFlags) -> None:

@@ -8,7 +8,7 @@ import sys
 from gi.repository import Gio
 
 from . import __version__
-from .app import DisplayMonApp
+from .app import DesktopControlApp
 
 APP_ID = "io.github.desktopcontrol"
 
@@ -24,7 +24,7 @@ def main() -> int:
     args, extra = parser.parse_known_args()
 
     flags = Gio.ApplicationFlags.DEFAULT_FLAGS
-    app = DisplayMonApp(application_id=args.app_id, flags=flags)
+    app = DesktopControlApp(application_id=args.app_id, flags=flags)
     return app.run([args.app_id, *extra])
 
 
