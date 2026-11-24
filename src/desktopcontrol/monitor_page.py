@@ -257,8 +257,13 @@ def _aspect_ratio(w: int, h: int) -> str:
     return f"{aw}:{ah}"
 
 
-class MonitorControlPage(Adw.PreferencesPage):
-    """Preferences page: display-layout card + selected-monitor info card."""
+class MonitorControlPage(Gtk.Box):
+    """Scrollable page: display-layout card (wide clamp) + info card.
+
+    Not an Adw.PreferencesPage: its internal clamp is fixed at 600 px and
+    has no public knob, too narrow for the layout. AdwClamp per card lets
+    the layout use up to 1100 px while info rows keep the readable width.
+    """
 
     _INFO_ROWS = (
         ("connection", "Connection"),
@@ -274,9 +279,16 @@ class MonitorControlPage(Adw.PreferencesPage):
     )
 
     def __init__(self) -> None:
-        super().__init__()
-        # Wider than the default 600 px clamp so the layout has room.
-        self.set_property("maximum-width", 1100)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+
+        outer_scroll = Gtk.ScrolledWindow(vexpand=True)
+        outer_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.append(outer_scroll)
+
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18,
+                        margin_top=12, margin_bottom=24,
+                        margin_start=24, margin_end=24)
+        outer_scroll.set_child(inner)
 
         self._canvas = LayoutCanvas()
         self._edid_cache: dict[str, dict | None] = {}
@@ -307,7 +319,9 @@ class MonitorControlPage(Adw.PreferencesPage):
         group.set_header_suffix(controls)
 
         group.add(scrolled)
-        self.add(group)
+        layout_clamp = Adw.Clamp(maximum_size=1100, tightening_threshold=0)
+        layout_clamp.set_child(group)
+        inner.append(layout_clamp)
 
         # --- selected monitor info ---
         info_group = Adw.PreferencesGroup(
@@ -326,7 +340,9 @@ class MonitorControlPage(Adw.PreferencesPage):
             row.add_suffix(value)
             self._rows[key] = (row, value)
             info_group.add(row)
-        self.add(info_group)
+        info_clamp = Adw.Clamp(maximum_size=600)
+        info_clamp.set_child(info_group)
+        inner.append(info_clamp)
 
         self._canvas.connect("output-selected", self._on_output_selected)
         wlr.fetch_outputs_async(self._on_outputs)
