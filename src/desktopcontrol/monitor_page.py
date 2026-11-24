@@ -48,6 +48,8 @@ class LayoutCanvas(Gtk.DrawingArea):
         self._content_h = 200.0
         self._selected: wlr.Output | None = None
         self._hit_rects: list[tuple[wlr.Output, float, float, float, float]] = []
+        self._user_zoomed = False  # manual zoom disables auto-refit on resize
+        self._fit_width = 0.0
         self.set_draw_func(self._draw)
 
         ctrl = Gtk.EventControllerScroll.new(
@@ -102,14 +104,16 @@ class LayoutCanvas(Gtk.DrawingArea):
 
     def zoom_fit(self, *_a) -> None:
         """Recompute the zoom so the whole layout fits the allocation."""
+        self._user_zoomed = False
         self._needs_fit = True
         self.queue_draw()
 
     # --- internals ------------------------------------------------------
 
-    def _set_zoom(self, zoom: float) -> None:
+    def _set_zoom(self, zoom: float, user: bool = True) -> None:
         """Apply a zoom factor clamped to [_MIN_ZOOM, _MAX_ZOOM]."""
         self._zoom = min(_MAX_ZOOM, max(_MIN_ZOOM, zoom))
+        self._user_zoomed = user
         self._recalc()
 
     def _bbox(self) -> tuple[float, float, float, float] | None:
@@ -192,12 +196,14 @@ class LayoutCanvas(Gtk.DrawingArea):
                                self._error or "No monitors detected.", fg)
             return
 
-        if self._needs_fit:
+        if self._needs_fit or (not self._user_zoomed
+                               and abs(width - self._fit_width) > 2.0):
             avail_w = max(width, 1.0) - 2 * _PAD
             avail_h = max(height, 1.0) - 2 * _PAD
             if avail_w > 0 and avail_h > 0:
                 self._zoom = min(_MAX_ZOOM, max(
                     _MIN_ZOOM, min(avail_w / box[2], avail_h / box[3])))
+                self._fit_width = width
             self._needs_fit = False
             self._recalc()
 
@@ -326,7 +332,12 @@ class MonitorControlPage(Gtk.Box):
         scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         scrolled.set_propagate_natural_width(True)
         scrolled.set_propagate_natural_height(True)
-        scrolled.set_min_content_height(260)
+        # Hard floor: the card must not collapse to the canvas's small
+        # fitted width; the clamp above caps growth at 1400 px.
+        scrolled.set_min_content_width(int(_MIN_LAYOUT_W))
+        # Tall enough that width is the binding fit constraint for a
+        # ~4.5:1 desktop bbox (1440 px virtual height + padding).
+        scrolled.set_min_content_height(360)
         scrolled.set_child(self._canvas)
 
         group = Adw.PreferencesGroup(
