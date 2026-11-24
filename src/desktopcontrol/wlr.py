@@ -16,6 +16,8 @@ from gi.repository import Gio, GLib
 
 @dataclass
 class Mode:
+    """One video mode: pixel size plus refresh rate in Hz."""
+
     width: int
     height: int
     refresh: float  # Hz
@@ -23,6 +25,8 @@ class Mode:
 
 @dataclass
 class Output:
+    """One display output (connector) with its modes, placement and details."""
+
     name: str  # connector, e.g. "DP-1"
     description: str = ""
     make: str = ""
@@ -40,10 +44,12 @@ class Output:
 
     @property
     def display_name(self) -> str:
+        """Human-friendly name: model, else description, else connector."""
         return self.model or self.description or self.name
 
     @property
     def max_refresh(self) -> float | None:
+        """Highest refresh rate among all modes this output reports."""
         return max((m.refresh for m in self.modes), default=None)
 
 
@@ -155,6 +161,8 @@ def read_edid(connector: str) -> dict | None:
 
 
 def _parse_edid(data: bytes) -> dict:
+    """Extract PNP manufacturer id, manufacture date and HDR EOTFs from
+    a raw EDID blob (block 0 + CEA-861 extension blocks)."""
     info: dict = {"mfg": "", "date": "", "hdr": []}
 
     # Manufacturer ID: bytes 8-9 big-endian; bit 15 reserved, then three
@@ -199,6 +207,7 @@ def fetch_outputs_async(
     """Run wlr-randr asynchronously. Calls callback(outputs, error)."""
 
     def _done(proc: Gio.Subprocess, result) -> None:
+        """Subprocess finish: parse JSON stdout, hand result to callback."""
         try:
             ok, stdout, _stderr = proc.communicate_utf8_finish(result)
         except GLib.Error as e:  # pragma: no cover

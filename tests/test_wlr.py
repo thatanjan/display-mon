@@ -28,6 +28,7 @@ HDMI-A-1 "BNQ BenQ GW2490 ETY5R00428SL0 (HDMI-A-1)"
 
 
 def test_parse_basic():
+    """Text parser: identity, current/preferred flags, position, modes."""
     outs = wlr.parse(SAMPLE)
     assert [o.name for o in outs] == ["DP-1", "HDMI-A-1"]
     dp1 = outs[0]
@@ -42,12 +43,14 @@ def test_parse_basic():
 
 
 def test_parse_disabled_output():
+    """Disabled outputs keep enabled=False and no current mode."""
     hdmi = wlr.parse(SAMPLE)[1]
     assert hdmi.enabled is False
     assert hdmi.current is None
 
 
 def test_parse_empty():
+    """Empty input yields no outputs."""
     assert wlr.parse("") == []
 
 
@@ -64,6 +67,7 @@ SAMPLE_JSON = """
 
 
 def test_parse_json():
+    """JSON parser: all extended fields land on the Output."""
     outs = wlr.parse_json(SAMPLE_JSON)
     assert len(outs) == 1
     o = outs[0]
@@ -77,6 +81,7 @@ def test_parse_json():
 
 
 def test_parse_json_adaptive_sync_missing():
+    """Absent adaptive_sync key means unsupported, not off."""
     import json as _json
     data = _json.loads(SAMPLE_JSON)
     del data[0]["adaptive_sync"]
@@ -84,6 +89,7 @@ def test_parse_json_adaptive_sync_missing():
 
 
 def _edid_with_hdr():
+    """Synthetic 2-block EDID: BNQ id, dated, one HDR data block (PQ+HLG)."""
     block0 = bytearray(128)
     block0[:8] = b"\x00\xff\xff\xff\xff\xff\xff\x00"
     v = (2 << 10) | (14 << 5) | 17  # BNQ (bit 15 reserved)
@@ -99,6 +105,7 @@ def _edid_with_hdr():
 
 
 def test_parse_edid():
+    """EDID parser: PNP letters, date, HDR EOTF list from CEA block."""
     info = wlr._parse_edid(_edid_with_hdr())
     assert info["mfg"] == "BNQ"
     assert info["date"] == "2024, week 20"
@@ -106,6 +113,7 @@ def test_parse_edid():
 
 
 def test_parse_edid_no_hdr_block():
+    """Without a tag-6 data block the HDR list stays empty."""
     data = _edid_with_hdr()
     cea = bytearray(data[128:])
     cea[3] = (2 << 5) | 1  # video data block instead of HDR

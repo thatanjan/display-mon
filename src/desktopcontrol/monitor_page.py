@@ -17,6 +17,7 @@ _MAX_ZOOM = 2.0
 
 
 def _rgba(cr, r, g, b, a=1.0):
+    """Set the cairo source color with alpha."""
     cr.set_source_rgba(r, g, b, a)
     return None
 
@@ -33,6 +34,8 @@ class LayoutCanvas(Gtk.DrawingArea):
     }
 
     def __init__(self) -> None:
+        """Set up drawing state, the Ctrl+scroll zoom controller and the
+        click-to-select gesture."""
         super().__init__()
         self._outputs: list[wlr.Output] = []
         self._zoom = 0.12
@@ -58,6 +61,8 @@ class LayoutCanvas(Gtk.DrawingArea):
     # --- public API -----------------------------------------------------
 
     def set_outputs(self, outputs: list[wlr.Output]) -> None:
+        """Replace the outputs to draw, re-fit, select the leftmost one
+        and emit "output-selected"."""
         self._outputs = [o for o in outputs if o.enabled and o.current]
         self._error = None
         self._needs_fit = True
@@ -71,6 +76,7 @@ class LayoutCanvas(Gtk.DrawingArea):
             self.emit("output-selected", self._selected)
 
     def select(self, output: wlr.Output) -> None:
+        """Select an output (no-op if already selected) and emit the signal."""
         if output is self._selected:
             return
         self._selected = output
@@ -78,23 +84,28 @@ class LayoutCanvas(Gtk.DrawingArea):
         self.emit("output-selected", output)
 
     def set_error(self, message: str) -> None:
+        """Clear outputs and show a plain-text error message instead."""
         self._outputs = []
         self._error = message
         self._recalc()
 
     def zoom_in(self, *_a) -> None:
+        """Scale the layout up by 25%."""
         self._set_zoom(self._zoom * 1.25)
 
     def zoom_out(self, *_a) -> None:
+        """Scale the layout down by 25%."""
         self._set_zoom(self._zoom / 1.25)
 
     def zoom_fit(self, *_a) -> None:
+        """Recompute the zoom so the whole layout fits the allocation."""
         self._needs_fit = True
         self.queue_draw()
 
     # --- internals ------------------------------------------------------
 
     def _set_zoom(self, zoom: float) -> None:
+        """Apply a zoom factor clamped to [_MIN_ZOOM, _MAX_ZOOM]."""
         self._zoom = min(_MAX_ZOOM, max(_MIN_ZOOM, zoom))
         self._recalc()
 
@@ -117,6 +128,8 @@ class LayoutCanvas(Gtk.DrawingArea):
         return minx, miny, maxx - minx, maxy - miny
 
     def _recalc(self) -> None:
+        """Recompute the natural content size from bbox and zoom, then
+        ask GTK to resize and repaint."""
         box = self._bbox()
         if box:
             self._content_w = box[2] * self._zoom + 2 * _PAD
@@ -128,11 +141,14 @@ class LayoutCanvas(Gtk.DrawingArea):
         self.queue_draw()
 
     def do_measure(self, orientation, baseline=False):
+        """GTK vfunc: report minimum and natural size from content dims.
+        Must return four ints (baselines included) or PyGObject segfaults."""
         natural = self._content_w if orientation == Gtk.Orientation.HORIZONTAL else self._content_h
         minimum = min(natural, 200.0)
         return int(minimum), int(natural), -1, -1
 
     def _on_scroll(self, _ctrl, _dx, dy) -> bool:
+        """Ctrl+scroll zooms around the pointer; plain scroll pans."""
         mods = _ctrl.get_current_event_state()
         if not (mods & Gdk.ModifierType.CONTROL_MASK):
             return False  # let the ScrolledWindow pan normally
@@ -140,6 +156,7 @@ class LayoutCanvas(Gtk.DrawingArea):
         return True
 
     def _on_click(self, _gesture, _n_press, x, y) -> None:
+        """Hit-test the click point against the last-drawn rectangles."""
         # Later-drawn (smaller/overlapping) rects win: iterate in reverse.
         for output, rx, ry, rw, rh in reversed(self._hit_rects):
             if rx <= x <= rx + rw and ry <= y <= ry + rh:
@@ -147,6 +164,8 @@ class LayoutCanvas(Gtk.DrawingArea):
                 return
 
     def _draw(self, _area, cr, width, height) -> None:
+        """Paint theme colors, fit if requested, then every output
+        rectangle with its labels; refreshes the hit-test rects."""
         ctx = self.get_style_context()
         ok, accent = ctx.lookup_color("accent_bg_color")
         if not ok:
@@ -240,6 +259,7 @@ class LayoutCanvas(Gtk.DrawingArea):
 
 
     def _draw_message(self, cr, width, height, message, fg) -> None:
+        """Center a plain text message (error or empty state)."""
         layout = PangoCairo.create_layout(cr)
         layout.set_font_description(Pango.FontDescription("Sans 11"))
         layout.set_text(message, -1)
@@ -250,6 +270,7 @@ class LayoutCanvas(Gtk.DrawingArea):
 
 
 def _aspect_ratio(w: int, h: int) -> str:
+    """Aspect ratio string for a w x h mode, e.g. "16:9" or "2.37:1"."""
     g = math.gcd(w, h) or 1
     aw, ah = w // g, h // g
     if aw > 21 or ah > 12:  # odd mode: fall back to decimal
@@ -279,6 +300,8 @@ class MonitorControlPage(Gtk.Box):
     )
 
     def __init__(self) -> None:
+        """Build the layout card (zoom buttons + canvas) and the info
+        card rows, then fetch monitor data once."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
 
         outer_scroll = Gtk.ScrolledWindow(vexpand=True)
@@ -348,12 +371,14 @@ class MonitorControlPage(Gtk.Box):
         wlr.fetch_outputs_async(self._on_outputs)
 
     def _on_outputs(self, outputs: list[wlr.Output], error: str | None) -> None:
+        """Async fetch result: feed the canvas or show the error."""
         if error:
             self._canvas.set_error(error)
         else:
             self._canvas.set_outputs(outputs)
 
     def _set_row(self, key: str, value: str, dim: bool = False) -> None:
+        """Update an info row's value; dim it when the data is unavailable."""
         _row, label = self._rows[key]
         label.set_text(value)
         if dim:
@@ -362,6 +387,8 @@ class MonitorControlPage(Gtk.Box):
             label.remove_css_class("dim-label")
 
     def _on_output_selected(self, _canvas, output: wlr.Output) -> None:
+        """Fill every info row from the selected output (EDID read cached
+        per connector)."""
         self._set_row("connection", output.name)
         self._set_row("manufacturer", output.make or "—")
         self._set_row("model", output.model or "—")

@@ -12,6 +12,7 @@ class DesktopControlApp(Adw.Application):
     """Top-level application object."""
 
     def __init__(self, application_id: str, flags: Gio.ApplicationFlags) -> None:
+        """Create the application and register keyboard accelerators."""
         super().__init__(
             application_id=application_id,
             flags=flags,
@@ -20,6 +21,7 @@ class DesktopControlApp(Adw.Application):
         self.set_accels_for_action("app.about", ["<Primary>question"])
 
     def do_startup(self) -> None:  # noqa: N802 (GObject vname)
+        """GObject vfunc: register actions and the icon search path."""
         Adw.Application.do_startup(self)
         self._setup_actions()
 
@@ -40,6 +42,7 @@ class DesktopControlApp(Adw.Application):
         window.present()
 
     def _setup_actions(self) -> None:
+        """Add the app.quit and app.about application actions."""
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", lambda *_: self.quit())
         self.add_action(quit_action)
@@ -49,6 +52,7 @@ class DesktopControlApp(Adw.Application):
         self.add_action(about_action)
 
     def _on_about(self, _action: Gio.Action, _param: GLib.Variant | None) -> None:
+        """Show the standard libadwaita about dialog."""
         dialog = Adw.AboutWindow(transient_for=self.get_active_window())
         dialog.set_application_name("Desktop-Control")
         dialog.set_application_icon("io.github.desktopcontrol")

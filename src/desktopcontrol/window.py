@@ -8,6 +8,7 @@ from .monitor_page import MonitorControlPage
 
 
 def _build_menu() -> Gio.MenuModel:
+    """Build the primary menu model: About and Quit."""
     menu = Gio.Menu()
     section = Gio.Menu()
     section.append("_About Desktop-Control", "app.about")
@@ -21,6 +22,7 @@ class MainWindow(Adw.ApplicationWindow):
     sidebar row + one page in the view stack."""
 
     def __init__(self, **kwargs) -> None:
+        """Build the sidebar, page stack, header bars and toast overlay."""
         super().__init__(**kwargs)
         self.set_title("Desktop-Control")
         self.set_default_size(960, 600)
@@ -89,6 +91,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_content(toast_overlay)
 
     def _on_row_selected(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
+        """Switch the visible page for the selected sidebar row."""
         if row is None:
             return
         self._view_stack.set_visible_child_name(row.get_name())
