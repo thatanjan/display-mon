@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from gi.repository import Adw, Gio, GObject, Gtk
 
+from .monitor_page import MonitorControlPage
+
 
 def _build_menu() -> Gio.MenuModel:
     menu = Gio.Menu()
@@ -31,12 +33,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         # --- page stack (content side) ---
         self._view_stack = Adw.ViewStack()
-        monitor_page = Adw.StatusPage(
-            icon_name="video-display-symbolic",
-            title="Monitor Control",
-            description="DDC/CI backend coming soon.",
-        )
-        self._view_stack.add_titled(monitor_page, "monitor", "Monitor Control")
+        self._view_stack.add_titled(MonitorControlPage(), "monitor",
+                                    "Monitor Control")
 
         # --- sidebar ---
         nav_list = Gtk.ListBox(css_classes=["navigation"])

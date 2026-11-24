@@ -42,7 +42,9 @@ data/
 src/desktopcontrol/
   main.py               # entry point / argument parsing
   app.py                # Adw.Application: actions, accelerators, about dialog
-  window.py             # MainWindow: widget tree built in pure Python
+  window.py             # MainWindow: sidebar + view stack, pure Python
+  monitor_page.py       # Monitor Control page: display-layout canvas + zoom
+  wlr.py                # wlr-randr parsing + async fetch (outputs, modes, positions)
   util.py               # data-file lookup helpers
 tests/                  # pytest smoke tests
 pyproject.toml          # metadata + `desktop-control` console script
