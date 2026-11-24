@@ -38,7 +38,7 @@ class LayoutCanvas(Gtk.DrawingArea):
         self._zoom = 0.12
         self._needs_fit = True
         self._error: str | None = None
-        self._content_w = 300.0
+        self._content_w = 900.0
         self._content_h = 200.0
         self._selected: wlr.Output | None = None
         self._hit_rects: list[tuple[wlr.Output, float, float, float, float]] = []
@@ -275,6 +275,8 @@ class MonitorControlPage(Adw.PreferencesPage):
 
     def __init__(self) -> None:
         super().__init__()
+        # Wider than the default 600 px clamp so the layout has room.
+        self.set_property("maximum-width", 1100)
 
         self._canvas = LayoutCanvas()
         self._edid_cache: dict[str, dict | None] = {}
