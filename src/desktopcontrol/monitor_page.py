@@ -14,6 +14,9 @@ from gi.repository import Adw, Gdk, GObject, Gtk, Pango, PangoCairo  # noqa: E40
 _PAD = 28.0
 _MIN_ZOOM = 0.02
 _MAX_ZOOM = 2.0
+# AdwClamp only caps, never stretches: the canvas must request a wide
+# natural size itself, else the card shrinks to fit the (small) layout.
+_MIN_LAYOUT_W = 1360.0
 
 
 def _rgba(cr, r, g, b, a=1.0):
@@ -143,7 +146,10 @@ class LayoutCanvas(Gtk.DrawingArea):
     def do_measure(self, orientation, baseline=False):
         """GTK vfunc: report minimum and natural size from content dims.
         Must return four ints (baselines included) or PyGObject segfaults."""
-        natural = self._content_w if orientation == Gtk.Orientation.HORIZONTAL else self._content_h
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            natural = max(self._content_w, _MIN_LAYOUT_W)
+        else:
+            natural = self._content_h
         minimum = min(natural, 200.0)
         return int(minimum), int(natural), -1, -1
 
@@ -342,7 +348,7 @@ class MonitorControlPage(Gtk.Box):
         group.set_header_suffix(controls)
 
         group.add(scrolled)
-        layout_clamp = Adw.Clamp(maximum_size=1100, tightening_threshold=0)
+        layout_clamp = Adw.Clamp(maximum_size=1400, tightening_threshold=0)
         layout_clamp.set_child(group)
         inner.append(layout_clamp)
 
