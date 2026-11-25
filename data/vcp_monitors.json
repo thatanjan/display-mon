@@ -1,0 +1,595 @@
+{
+  "source": "ddcutil getvcp all",
+  "ddcutil": "ddcutil 3.0.2",
+  "generated": "2026-11-25",
+  "monitors": [
+    {
+      "display": 1,
+      "i2c_bus": "/dev/i2c-5",
+      "busnum": 5,
+      "connector": "HDMI-A-1",
+      "values": [
+        {
+          "code": "0x02",
+          "name": "New control value",
+          "raw": "No new control values (0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0x10",
+          "name": "Brightness",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x12",
+          "name": "Contrast",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x14",
+          "name": "Select color preset",
+          "raw": "6500 K (0x05), Tolerance: Unspecified (0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0x16",
+          "name": "Video gain: Red",
+          "raw": "current value =   100, max value =   100",
+          "continuous": true,
+          "current": 100,
+          "maximum": 100
+        },
+        {
+          "code": "0x18",
+          "name": "Video gain: Green",
+          "raw": "current value =   100, max value =   100",
+          "continuous": true,
+          "current": 100,
+          "maximum": 100
+        },
+        {
+          "code": "0x1A",
+          "name": "Video gain: Blue",
+          "raw": "current value =   100, max value =   100",
+          "continuous": true,
+          "current": 100,
+          "maximum": 100
+        },
+        {
+          "code": "0x52",
+          "name": "Active control",
+          "raw": "Value: 0x00",
+          "continuous": false
+        },
+        {
+          "code": "0x60",
+          "name": "Input Source",
+          "raw": "HDMI-2 (sl=0x12)",
+          "continuous": false
+        },
+        {
+          "code": "0x62",
+          "name": "Audio speaker volume",
+          "raw": "Volume level: 100 (00x64)",
+          "continuous": false
+        },
+        {
+          "code": "0x6C",
+          "name": "Video black level: Red",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x6E",
+          "name": "Video black level: Green",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x70",
+          "name": "Video black level: Blue",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x72",
+          "name": "Gamma",
+          "raw": "0x0078 - Invalid sl value. sl=0x78, sh=0x00",
+          "continuous": false
+        },
+        {
+          "code": "0x86",
+          "name": "Display Scaling",
+          "raw": "Max image, no aspect ration distortion (sl=0x02)",
+          "continuous": false
+        },
+        {
+          "code": "0x87",
+          "name": "Sharpness",
+          "raw": "current value =     5, max value =    10",
+          "continuous": true,
+          "current": 5,
+          "maximum": 10
+        },
+        {
+          "code": "0x8D",
+          "name": "Audio mute/Screen blank",
+          "raw": "Unmute the audio (sl=0x02), Invalid value (sh=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0xAC",
+          "name": "Horizontal frequency",
+          "raw": "11010 hz",
+          "continuous": false
+        },
+        {
+          "code": "0xAE",
+          "name": "Vertical frequency",
+          "raw": "100.09 hz",
+          "continuous": false
+        },
+        {
+          "code": "0xB2",
+          "name": "Flat panel sub-pixel layout",
+          "raw": "Red/Green/Blue vertical stripe (sl=0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0xB6",
+          "name": "Display technology type",
+          "raw": "LCD (active matrix) (sl=0x03)",
+          "continuous": false
+        },
+        {
+          "code": "0xC2",
+          "name": "Display descriptor length",
+          "raw": "current value =    76, max value =     0",
+          "continuous": true,
+          "current": 76,
+          "maximum": 0
+        },
+        {
+          "code": "0xC8",
+          "name": "Display controller type",
+          "raw": "Mfg: Mstar (sl=0x05), controller number: mh=0x00, ml=0x00, sh=0x00",
+          "continuous": false
+        },
+        {
+          "code": "0xC9",
+          "name": "Display firmware level",
+          "raw": "0.5",
+          "continuous": false
+        },
+        {
+          "code": "0xCC",
+          "name": "OSD Language",
+          "raw": "Reserved value, must be ignored (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0xDC",
+          "name": "Display Mode",
+          "raw": "Standard/Default mode (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0xDF",
+          "name": "VCP Version",
+          "raw": "2.2",
+          "continuous": false
+        }
+      ]
+    },
+    {
+      "display": 2,
+      "i2c_bus": "/dev/i2c-6",
+      "busnum": 6,
+      "connector": null,
+      "values": [
+        {
+          "code": "0x02",
+          "name": "New control value",
+          "raw": "No new control values (0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0x0B",
+          "name": "Color temperature increment",
+          "raw": "Invalid value: 0",
+          "continuous": false
+        },
+        {
+          "code": "0x0C",
+          "name": "Color temperature request",
+          "raw": "3000 + 2 * (feature 0B color temp increment) degree(s) Kelvin",
+          "continuous": false
+        },
+        {
+          "code": "0x0E",
+          "name": "Clock",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x10",
+          "name": "Brightness",
+          "raw": "current value =    53, max value =   100",
+          "continuous": true,
+          "current": 53,
+          "maximum": 100
+        },
+        {
+          "code": "0x12",
+          "name": "Contrast",
+          "raw": "current value =    75, max value =   100",
+          "continuous": true,
+          "current": 75,
+          "maximum": 100
+        },
+        {
+          "code": "0x13",
+          "name": "Backlight control",
+          "raw": "mh=0x00, ml=0x64, sh=0x64, sl=0x13",
+          "continuous": false
+        },
+        {
+          "code": "0x1E",
+          "name": "Auto setup",
+          "raw": "Auto setup not active (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0x20",
+          "name": "Horizontal Position (Phase)",
+          "raw": "current value =     0, max value =   100",
+          "continuous": true,
+          "current": 0,
+          "maximum": 100
+        },
+        {
+          "code": "0x24",
+          "name": "Horizontal Pincushion",
+          "raw": "current value =     4, max value = 65535",
+          "continuous": true,
+          "current": 4,
+          "maximum": 65535
+        },
+        {
+          "code": "0x30",
+          "name": "Vertical Position (Phase)",
+          "raw": "current value =     0, max value =   100",
+          "continuous": true,
+          "current": 0,
+          "maximum": 100
+        },
+        {
+          "code": "0x38",
+          "name": "Vertical Convergence R/B",
+          "raw": "current value =     0, max value = 65535",
+          "continuous": true,
+          "current": 0,
+          "maximum": 65535
+        },
+        {
+          "code": "0x39",
+          "name": "Vertical Convergence M/G",
+          "raw": "current value =     0, max value = 65535",
+          "continuous": true,
+          "current": 0,
+          "maximum": 65535
+        },
+        {
+          "code": "0x3E",
+          "name": "Clock phase",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x52",
+          "name": "Active control",
+          "raw": "Value: 0x00",
+          "continuous": false
+        },
+        {
+          "code": "0x62",
+          "name": "Audio speaker volume",
+          "raw": "current value =    96, max value = 65535",
+          "continuous": true,
+          "current": 96,
+          "maximum": 65535
+        },
+        {
+          "code": "0x6C",
+          "name": "Video black level: Red",
+          "raw": "current value =    50, max value =   255",
+          "continuous": true,
+          "current": 50,
+          "maximum": 255
+        },
+        {
+          "code": "0x6E",
+          "name": "Video black level: Green",
+          "raw": "current value =    50, max value =   255",
+          "continuous": true,
+          "current": 50,
+          "maximum": 255
+        },
+        {
+          "code": "0x70",
+          "name": "Video black level: Blue",
+          "raw": "current value =    50, max value =   255",
+          "continuous": true,
+          "current": 50,
+          "maximum": 255
+        },
+        {
+          "code": "0x87",
+          "name": "Sharpness",
+          "raw": "current value =     5, max value =    10",
+          "continuous": true,
+          "current": 5,
+          "maximum": 10
+        },
+        {
+          "code": "0x8D",
+          "name": "Audio Mute",
+          "raw": "Mute the audio (sl=0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0xAC",
+          "name": "Horizontal frequency",
+          "raw": "48292 hz",
+          "continuous": false
+        },
+        {
+          "code": "0xAE",
+          "name": "Vertical frequency",
+          "raw": "165.36 hz",
+          "continuous": false
+        },
+        {
+          "code": "0xB2",
+          "name": "Flat panel sub-pixel layout",
+          "raw": "Red/Green/Blue vertical stripe (sl=0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0xB4",
+          "name": "Source Timing Mode",
+          "raw": "mh=0x00, ml=0x02, sh=0x00, sl=0x01",
+          "continuous": false
+        },
+        {
+          "code": "0xB6",
+          "name": "Display technology type",
+          "raw": "LCD (active matrix) (sl=0x03)",
+          "continuous": false
+        },
+        {
+          "code": "0xC0",
+          "name": "Display usage time",
+          "raw": "Usage time (hours) = 5709 (0x00164d) mh=0xff, ml=0xff, sh=0x16, sl=0x4d",
+          "continuous": false
+        },
+        {
+          "code": "0xC6",
+          "name": "Application enable key",
+          "raw": "0x45cc",
+          "continuous": false
+        },
+        {
+          "code": "0xC8",
+          "name": "Display controller type",
+          "raw": "Mfg: Mstar (sl=0x05), controller number: mh=0x00, ml=0x00, sh=0x56",
+          "continuous": false
+        },
+        {
+          "code": "0xC9",
+          "name": "Display firmware level",
+          "raw": "0.0",
+          "continuous": false
+        },
+        {
+          "code": "0xCA",
+          "name": "OSD",
+          "raw": "OSD Enabled (sl=0x02)",
+          "continuous": false
+        },
+        {
+          "code": "0xCC",
+          "name": "OSD Language",
+          "raw": "Reserved value, must be ignored (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0xD6",
+          "name": "Power mode",
+          "raw": "DPM: On,  DPMS: Off (sl=0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0xDC",
+          "name": "Display Mode",
+          "raw": "Standard/Default mode (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0xDF",
+          "name": "VCP Version",
+          "raw": "2.1",
+          "continuous": false
+        }
+      ]
+    },
+    {
+      "display": 3,
+      "i2c_bus": "/dev/i2c-7",
+      "busnum": 7,
+      "connector": null,
+      "values": [
+        {
+          "code": "0x02",
+          "name": "New control value",
+          "raw": "No new control values (0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0x10",
+          "name": "Brightness",
+          "raw": "current value =     5, max value =   100",
+          "continuous": true,
+          "current": 5,
+          "maximum": 100
+        },
+        {
+          "code": "0x12",
+          "name": "Contrast",
+          "raw": "current value =    90, max value =   100",
+          "continuous": true,
+          "current": 90,
+          "maximum": 100
+        },
+        {
+          "code": "0x14",
+          "name": "Select color preset",
+          "raw": "7500 K (sl=0x06)",
+          "continuous": false
+        },
+        {
+          "code": "0x16",
+          "name": "Video gain: Red",
+          "raw": "current value =   100, max value =   100",
+          "continuous": true,
+          "current": 100,
+          "maximum": 100
+        },
+        {
+          "code": "0x18",
+          "name": "Video gain: Green",
+          "raw": "current value =   100, max value =   100",
+          "continuous": true,
+          "current": 100,
+          "maximum": 100
+        },
+        {
+          "code": "0x1A",
+          "name": "Video gain: Blue",
+          "raw": "current value =   100, max value =   100",
+          "continuous": true,
+          "current": 100,
+          "maximum": 100
+        },
+        {
+          "code": "0x60",
+          "name": "Input Source",
+          "raw": "Invalid value (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0x62",
+          "name": "Audio speaker volume",
+          "raw": "current value =    97, max value =   100",
+          "continuous": true,
+          "current": 97,
+          "maximum": 100
+        },
+        {
+          "code": "0x6C",
+          "name": "Video black level: Red",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x6E",
+          "name": "Video black level: Green",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0x70",
+          "name": "Video black level: Blue",
+          "raw": "current value =    50, max value =   100",
+          "continuous": true,
+          "current": 50,
+          "maximum": 100
+        },
+        {
+          "code": "0xAC",
+          "name": "Horizontal frequency",
+          "raw": "11320 hz",
+          "continuous": false
+        },
+        {
+          "code": "0xAE",
+          "name": "Vertical frequency",
+          "raw": "100.62 hz",
+          "continuous": false
+        },
+        {
+          "code": "0xB2",
+          "name": "Flat panel sub-pixel layout",
+          "raw": "Red/Green/Blue vertical stripe (sl=0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0xB6",
+          "name": "Display technology type",
+          "raw": "LCD (active matrix) (sl=0x03)",
+          "continuous": false
+        },
+        {
+          "code": "0xC8",
+          "name": "Display controller type",
+          "raw": "Mfg: Mstar (sl=0x05), controller number: mh=0xff, ml=0x16, sh=0x00",
+          "continuous": false
+        },
+        {
+          "code": "0xC9",
+          "name": "Display firmware level",
+          "raw": "0.0",
+          "continuous": false
+        },
+        {
+          "code": "0xCC",
+          "name": "OSD Language",
+          "raw": "Reserved value, must be ignored (sl=0x00)",
+          "continuous": false
+        },
+        {
+          "code": "0xD6",
+          "name": "Power mode",
+          "raw": "DPM: On,  DPMS: Off (sl=0x01)",
+          "continuous": false
+        },
+        {
+          "code": "0xDF",
+          "name": "VCP Version",
+          "raw": "2.1",
+          "continuous": false
+        }
+      ]
+    }
+  ]
+}
