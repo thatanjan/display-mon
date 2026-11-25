@@ -363,25 +363,42 @@ class MonitorControlPage(Gtk.Box):
         layout_clamp.set_child(group)
         inner.append(layout_clamp)
 
-        # --- selected monitor info ---
-        info_group = Adw.PreferencesGroup(
-            title="Monitor Information",
-            description="Static panel details from wlr-randr and EDID "
-                        "(not changeable via DDC).",
-        )
+        # --- selected monitor info: header + two side-by-side columns ---
+        # AdwPreferencesGroup columns-maximum needs libadwaita 1.8; we are
+        # on 1.10 typelib without it, so split rows into two plain groups.
+        info_header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        info_title = Gtk.Label(label="Monitor Information", xalign=0)
+        info_title.add_css_class("heading")
+        info_title.add_css_class("h4")
+        info_desc = Gtk.Label(xalign=0)
+        info_desc.set_label("Static panel details from wlr-randr and EDID "
+                            "(not changeable via DDC).")
+        info_desc.set_wrap(True)
+        info_desc.add_css_class("body")
+        info_desc.add_css_class("dimmed")
+        info_header.append(info_title)
+        info_header.append(info_desc)
+        inner.append(info_header)
+
+        half = (len(self._INFO_ROWS) + 1) // 2
+        columns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        columns.set_homogeneous(True)
         self._rows: dict[str, tuple[Adw.ActionRow, Gtk.Label]] = {}
-        for key, title in self._INFO_ROWS:
-            row = Adw.ActionRow(title=title)
-            row.set_activatable(False)
-            value = Gtk.Label(label="—")
-            value.set_ellipsize(Pango.EllipsizeMode.END)
-            value.set_max_width_chars(34)
-            value.set_valign(Gtk.Align.CENTER)
-            row.add_suffix(value)
-            self._rows[key] = (row, value)
-            info_group.add(row)
-        info_clamp = Adw.Clamp(maximum_size=600)
-        info_clamp.set_child(info_group)
+        for chunk in (self._INFO_ROWS[:half], self._INFO_ROWS[half:]):
+            col_group = Adw.PreferencesGroup()
+            for key, title in chunk:
+                row = Adw.ActionRow(title=title)
+                row.set_activatable(False)
+                value = Gtk.Label(label="—")
+                value.set_ellipsize(Pango.EllipsizeMode.END)
+                value.set_max_width_chars(22)
+                value.set_valign(Gtk.Align.CENTER)
+                row.add_suffix(value)
+                self._rows[key] = (row, value)
+                col_group.add(row)
+            columns.append(col_group)
+        info_clamp = Adw.Clamp(maximum_size=1400)
+        info_clamp.set_child(columns)
         inner.append(info_clamp)
 
         self._canvas.connect("output-selected", self._on_output_selected)
