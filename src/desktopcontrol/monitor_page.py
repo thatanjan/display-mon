@@ -451,6 +451,12 @@ class MonitorControlPage(Gtk.Box):
             self._ddc_rows[feat.code] = row
             self._ddc_adjs[feat.code] = adj
             self._picture_group.add(row)
+        self._gamma_values: list[int] = []
+        self._gamma_row = Adw.ComboRow(title="Gamma")
+        self._gamma_row.set_model(Gtk.StringList())
+        self._gamma_row.set_sensitive(False)
+        self._gamma_row.connect("notify::selected", self._on_gamma_selected)
+        self._picture_group.add(self._gamma_row)
         picture_clamp = Adw.Clamp(maximum_size=1400)
         picture_clamp.set_child(self._picture_group)
         inner.append(picture_header)
@@ -488,6 +494,7 @@ class MonitorControlPage(Gtk.Box):
         self._ddc_display = None
         for row in self._ddc_rows.values():
             row.set_sensitive(False)
+        self._gamma_row.set_sensitive(False)
         if self._displays is None:
             self._picture_group.set_description("Detecting monitors with ddcutil…")
             return
@@ -504,6 +511,8 @@ class MonitorControlPage(Gtk.Box):
             return {f.code: ddc.get_value(display, f.code) for f in ddc.FEATURES}
 
         _background(work, lambda values: self._on_ddc_values(generation, values))
+        _background(lambda: (ddc.gamma_presets(display), ddc.get_gamma(display)),
+                    lambda result: self._on_gamma_values(generation, *result))
 
     def _on_ddc_values(self, generation: int,
                        values: dict[str, tuple[int, int] | None]) -> None:
@@ -522,6 +531,38 @@ class MonitorControlPage(Gtk.Box):
             adj.set_value(current)
             self._ddc_loading = False
             row.set_sensitive(True)
+
+    def _on_gamma_values(self, generation: int, presets: list[int],
+                         current: int | None) -> None:
+        """Fill the gamma dropdown with the monitor's presets 1..N and
+        select the current one. Disabled when presets or value are missing."""
+        if generation != self._ddc_generation:
+            return
+        if not presets or current is None or current not in presets:
+            self._gamma_row.set_sensitive(False)
+            return
+        self._gamma_values = presets
+        model = Gtk.StringList()
+        for i in range(len(presets)):
+            model.append(str(i + 1))
+        self._ddc_loading = True
+        self._gamma_row.set_model(model)
+        self._gamma_row.set_selected(presets.index(current))
+        self._ddc_loading = False
+        self._gamma_row.set_sensitive(True)
+
+    def _on_gamma_selected(self, row: Adw.ComboRow, _pspec) -> None:
+        """Dropdown choice changed: write the preset SL byte (debounced)."""
+        if self._ddc_loading or self._ddc_display is None:
+            return
+        index = row.get_selected()
+        if index >= len(self._gamma_values):
+            return
+        old = self._ddc_timers.pop(ddc.GAMMA_CODE, None)
+        if old is not None:
+            GLib.source_remove(old)
+        self._ddc_timers[ddc.GAMMA_CODE] = GLib.timeout_add(
+            300, self._apply_ddc, ddc.GAMMA_CODE, self._gamma_values[index])
 
     def _on_ddc_changed(self, adj: Gtk.Adjustment, feat: ddc.Feature) -> None:
         """Slider or spin changed: debounce, then write to the monitor."""
