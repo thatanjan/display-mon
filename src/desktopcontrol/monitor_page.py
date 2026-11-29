@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import math
+import threading
 
 import gi
 
-from . import wlr
+from . import ddc, wlr
 
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Adw, Gdk, GObject, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, GObject, Gtk, Pango, PangoCairo  # noqa: E402
 
 _PAD = 28.0
 _MIN_ZOOM = 0.02
@@ -290,6 +291,17 @@ def _aspect_ratio(w: int, h: int) -> str:
     return f"{aw}:{ah}"
 
 
+def _background(work, done) -> None:
+    """Run work() in a daemon thread, then call done(result) on the GTK
+    main loop. Keeps blocking ddcutil calls off the UI thread."""
+
+    def run() -> None:
+        result = work()
+        GLib.idle_add(done, result)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 class MonitorControlPage(Gtk.Box):
     """Scrollable page: display-layout card (wide clamp) + info card.
 
@@ -401,8 +413,52 @@ class MonitorControlPage(Gtk.Box):
         info_clamp.set_child(columns)
         inner.append(info_clamp)
 
+        # --- picture controls: label, slider, value box per DDC feature ---
+        self._displays: dict[str, int] | None = None
+        self._selected_connector: str | None = None
+        self._ddc_display: int | None = None
+        self._ddc_generation = 0
+        self._ddc_loading = False
+        self._ddc_timers: dict[str, int] = {}
+        self._ddc_rows: dict[str, Adw.ActionRow] = {}
+        self._ddc_adjs: dict[str, Gtk.Adjustment] = {}
+
+        picture_header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        picture_title = Gtk.Label(label="Picture Controls", xalign=0)
+        picture_title.add_css_class("heading")
+        picture_title.add_css_class("h4")
+        picture_header.append(picture_title)
+        self._picture_group = Adw.PreferencesGroup(
+            description="Detecting monitors with ddcutil…")
+        for feat in ddc.FEATURES:
+            row = Adw.ActionRow(title=feat.label)
+            row.set_activatable(False)
+            row.set_sensitive(False)
+            # Range is set from the monitor's own max value once read.
+            adj = Gtk.Adjustment(lower=0, upper=100,
+                                 step_increment=1, page_increment=10)
+            scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL,
+                              adjustment=adj, draw_value=False)
+            scale.set_size_request(260, -1)
+            scale.set_valign(Gtk.Align.CENTER)
+            spin = Gtk.SpinButton(adjustment=adj, digits=0)
+            spin.set_valign(Gtk.Align.CENTER)
+            box = Gtk.Box(spacing=12)
+            box.append(scale)
+            box.append(spin)
+            row.add_suffix(box)
+            adj.connect("value-changed", self._on_ddc_changed, feat)
+            self._ddc_rows[feat.code] = row
+            self._ddc_adjs[feat.code] = adj
+            self._picture_group.add(row)
+        picture_clamp = Adw.Clamp(maximum_size=1400)
+        picture_clamp.set_child(self._picture_group)
+        inner.append(picture_header)
+        inner.append(picture_clamp)
+
         self._canvas.connect("output-selected", self._on_output_selected)
         wlr.fetch_outputs_async(self._on_outputs)
+        _background(ddc.find_displays, self._on_displays)
 
     def _on_outputs(self, outputs: list[wlr.Output], error: str | None) -> None:
         """Async fetch result: feed the canvas or show the error."""
@@ -410,6 +466,90 @@ class MonitorControlPage(Gtk.Box):
             self._canvas.set_error(error)
         else:
             self._canvas.set_outputs(outputs)
+
+    def _on_displays(self, displays: dict[str, int]) -> None:
+        """ddcutil detect finished: keep the connector map, then
+        load the picture controls for the selected monitor."""
+        self._displays = displays
+        if self._selected_connector is not None:
+            self._select_ddc(self._selected_connector)
+        else:
+            self._picture_group.set_description(
+                "Select a monitor in the layout above.")
+
+    def _select_ddc(self, connector: str) -> None:
+        """Point the picture controls at one connector and read its values."""
+        self._selected_connector = connector
+        self._ddc_generation += 1
+        generation = self._ddc_generation
+        for timer in self._ddc_timers.values():
+            GLib.source_remove(timer)
+        self._ddc_timers.clear()
+        self._ddc_display = None
+        for row in self._ddc_rows.values():
+            row.set_sensitive(False)
+        if self._displays is None:
+            self._picture_group.set_description("Detecting monitors with ddcutil…")
+            return
+        display = self._displays.get(connector)
+        if display is None:
+            self._picture_group.set_description(
+                f"No DDC/CI display found for {connector}.")
+            return
+        self._ddc_display = display
+        self._picture_group.set_description(
+            f"DDC/CI display {display} ({connector}).")
+
+        def work() -> dict[str, tuple[int, int] | None]:
+            return {f.code: ddc.get_value(display, f.code) for f in ddc.FEATURES}
+
+        _background(work, lambda values: self._on_ddc_values(generation, values))
+
+    def _on_ddc_values(self, generation: int,
+                       values: dict[str, tuple[int, int] | None]) -> None:
+        """Apply (current, max) read from the monitor; ignore stale results."""
+        if generation != self._ddc_generation:
+            return
+        for code, reading in values.items():
+            row = self._ddc_rows[code]
+            if reading is None:
+                row.set_sensitive(False)
+                continue
+            current, maximum = reading
+            adj = self._ddc_adjs[code]
+            self._ddc_loading = True
+            adj.set_upper(maximum)
+            adj.set_value(current)
+            self._ddc_loading = False
+            row.set_sensitive(True)
+
+    def _on_ddc_changed(self, adj: Gtk.Adjustment, feat: ddc.Feature) -> None:
+        """Slider or spin changed: debounce, then write to the monitor."""
+        if self._ddc_loading or self._ddc_display is None:
+            return
+        old = self._ddc_timers.pop(feat.code, None)
+        if old is not None:
+            GLib.source_remove(old)
+        value = int(round(adj.get_value()))
+        self._ddc_timers[feat.code] = GLib.timeout_add(
+            300, self._apply_ddc, feat.code, value)
+
+    def _apply_ddc(self, code: str, value: int) -> bool:
+        """Debounce timer fired: write one VCP value off the main loop."""
+        self._ddc_timers.pop(code, None)
+        display = self._ddc_display
+        if display is None:
+            return GLib.SOURCE_REMOVE
+        _background(lambda: ddc.set_value(display, code, value),
+                    lambda ok: self._on_ddc_written(code, ok))
+        return GLib.SOURCE_REMOVE
+
+    def _on_ddc_written(self, code: str, ok: bool) -> None:
+        """Report a failed write in the section description."""
+        if not ok:
+            name = next(f.label for f in ddc.FEATURES if f.code == code)
+            self._picture_group.set_description(
+                f"Writing {name} failed (ddcutil setvcp).")
 
     def _set_row(self, key: str, value: str, dim: bool = False) -> None:
         """Update an info row's value; dim it when the data is unavailable."""
@@ -455,3 +595,5 @@ class MonitorControlPage(Gtk.Box):
             self._set_row("hdr", "Unknown", dim=True)
         else:
             self._set_row("hdr", ", ".join(edid["hdr"]) if edid["hdr"] else "None")
+
+        self._select_ddc(output.name)
