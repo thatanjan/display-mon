@@ -457,6 +457,12 @@ class MonitorControlPage(Gtk.Box):
         self._gamma_row.set_sensitive(False)
         self._gamma_row.connect("notify::selected", self._on_gamma_selected)
         self._picture_group.add(self._gamma_row)
+        self._color_values: list[tuple[int, str]] = []
+        self._color_row = Adw.ComboRow(title="Color Temperature")
+        self._color_row.set_model(Gtk.StringList())
+        self._color_row.set_sensitive(False)
+        self._color_row.connect("notify::selected", self._on_color_selected)
+        self._picture_group.add(self._color_row)
         picture_clamp = Adw.Clamp(maximum_size=1400)
         picture_clamp.set_child(self._picture_group)
         inner.append(picture_header)
@@ -495,6 +501,7 @@ class MonitorControlPage(Gtk.Box):
         for row in self._ddc_rows.values():
             row.set_sensitive(False)
         self._gamma_row.set_sensitive(False)
+        self._color_row.set_sensitive(False)
         if self._displays is None:
             self._picture_group.set_description("Detecting monitors with ddcutil…")
             return
@@ -513,6 +520,8 @@ class MonitorControlPage(Gtk.Box):
         _background(work, lambda values: self._on_ddc_values(generation, values))
         _background(lambda: (ddc.gamma_presets(display), ddc.get_gamma(display)),
                     lambda result: self._on_gamma_values(generation, *result))
+        _background(lambda: (ddc.color_presets(display), ddc.get_color_preset(display)),
+                    lambda result: self._on_color_values(generation, *result))
 
     def _on_ddc_values(self, generation: int,
                        values: dict[str, tuple[int, int] | None]) -> None:
@@ -564,6 +573,41 @@ class MonitorControlPage(Gtk.Box):
         self._ddc_timers[ddc.GAMMA_CODE] = GLib.timeout_add(
             300, self._apply_ddc, ddc.GAMMA_CODE, self._gamma_values[index])
 
+    def _on_color_values(self, generation: int, presets: list[tuple[int, str]],
+                         current: int | None) -> None:
+        """Fill the color-temperature dropdown with the monitor's presets
+        (minus "user" entries) and select the current one. Disabled when
+        presets or the current value are missing."""
+        if generation != self._ddc_generation:
+            return
+        codes = [code for code, _label in presets]
+        if not presets or current is None or current not in codes:
+            self._color_row.set_sensitive(False)
+            return
+        self._color_values = presets
+        model = Gtk.StringList()
+        for _code, label in presets:
+            model.append(label)
+        self._ddc_loading = True
+        self._color_row.set_model(model)
+        self._color_row.set_selected(codes.index(current))
+        self._ddc_loading = False
+        self._color_row.set_sensitive(True)
+
+    def _on_color_selected(self, row: Adw.ComboRow, _pspec) -> None:
+        """Dropdown choice changed: write the preset SL byte (debounced)."""
+        if self._ddc_loading or self._ddc_display is None:
+            return
+        index = row.get_selected()
+        if index >= len(self._color_values):
+            return
+        old = self._ddc_timers.pop(ddc.COLOR_PRESET_CODE, None)
+        if old is not None:
+            GLib.source_remove(old)
+        self._ddc_timers[ddc.COLOR_PRESET_CODE] = GLib.timeout_add(
+            300, self._apply_ddc, ddc.COLOR_PRESET_CODE,
+            self._color_values[index][0])
+
     def _on_ddc_changed(self, adj: Gtk.Adjustment, feat: ddc.Feature) -> None:
         """Slider or spin changed: debounce, then write to the monitor."""
         if self._ddc_loading or self._ddc_display is None:
@@ -588,9 +632,11 @@ class MonitorControlPage(Gtk.Box):
     def _on_ddc_written(self, code: str, ok: bool) -> None:
         """Report a failed write in the section description."""
         if not ok:
-            name = next(f.label for f in ddc.FEATURES if f.code == code)
+            names = {f.code: f.label for f in ddc.FEATURES}
+            names[ddc.GAMMA_CODE] = "Gamma"
+            names[ddc.COLOR_PRESET_CODE] = "Color Temperature"
             self._picture_group.set_description(
-                f"Writing {name} failed (ddcutil setvcp).")
+                f"Writing {names.get(code, code)} failed (ddcutil setvcp).")
 
     def _set_row(self, key: str, value: str, dim: bool = False) -> None:
         """Update an info row's value; dim it when the data is unavailable."""
