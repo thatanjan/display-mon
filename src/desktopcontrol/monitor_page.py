@@ -513,19 +513,22 @@ class MonitorControlPage(Gtk.Box):
         self._ddc_display = display
         self._picture_group.set_description(
             f"DDC/CI display {display} ({connector}).")
+        # Kill any straggler from the previous monitor (e.g. a hung
+        # capabilities dump) so it cannot block these reads.
+        ddc.cancel()
 
         def work() -> dict[str, tuple[int, int] | None]:
             return {f.code: ddc.get_value(display, f.code) for f in ddc.FEATURES}
 
         _background(work, lambda values: self._on_ddc_values(generation, values))
-        _background(lambda: (ddc.gamma_presets(display), ddc.get_gamma(display)),
-                    lambda result: self._on_gamma_values(generation, *result))
-        _background(lambda: (ddc.color_presets(display), ddc.get_color_preset(display)),
-                    lambda result: self._on_color_values(generation, *result))
 
     def _on_ddc_values(self, generation: int,
                        values: dict[str, tuple[int, int] | None]) -> None:
-        """Apply (current, max) read from the monitor; ignore stale results."""
+        """Apply (current, max) read from the monitor; ignore stale results.
+
+        Sliders are ready now; the slow capabilities dump (gamma/color
+        presets) runs afterwards so it never delays them.
+        """
         if generation != self._ddc_generation:
             return
         for code, reading in values.items():
@@ -540,6 +543,28 @@ class MonitorControlPage(Gtk.Box):
             adj.set_value(current)
             self._ddc_loading = False
             row.set_sensitive(True)
+
+        display = self._ddc_display
+        if display is None:
+            return
+
+        def read_presets() -> tuple:
+            gamma_cur = ddc.get_gamma(display)
+            color_cur = ddc.get_color_preset(display)
+            caps = ddc.capabilities(display)
+            return (gamma_cur, color_cur,
+                    ddc.gamma_presets_from(caps), ddc.color_presets_from(caps))
+
+        _background(read_presets, lambda r: self._on_presets(generation, *r))
+
+    def _on_presets(self, generation: int, gamma_cur: int | None,
+                    color_cur: int | None, gamma_presets: list[int],
+                    color_presets: list[tuple[int, str]]) -> None:
+        """Hand the single capabilities read's presets to the dropdowns."""
+        if generation != self._ddc_generation:
+            return
+        self._on_gamma_values(generation, gamma_presets, gamma_cur)
+        self._on_color_values(generation, color_presets, color_cur)
 
     def _on_gamma_values(self, generation: int, presets: list[int],
                          current: int | None) -> None:

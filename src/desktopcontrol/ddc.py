@@ -43,13 +43,48 @@ FEATURES: tuple[Feature, ...] = (
 )
 
 
+_proc: subprocess.Popen | None = None
+
+
+def _popen(args: list[str], timeout: int) -> subprocess.CompletedProcess | None:
+    """Run one ddcutil call, registered for cancel(); None when it cannot
+    start. On timeout the process is killed and stdout discarded.
+
+    ddcutil serializes every instance behind one global lock, so a slow
+    call (a monitor that hangs on `capabilities`) blocks all other DDC
+    work. cancel() lets a monitor switch kill that straggler.
+    """
+    global _proc
+    try:
+        proc = subprocess.Popen(["ddcutil", *args], stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True)
+    except OSError:
+        return None
+    _proc = proc
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        out = ""
+    finally:
+        if _proc is proc:
+            _proc = None
+    return subprocess.CompletedProcess(proc.args, proc.returncode, out, "")
+
+
+def cancel() -> None:
+    """Kill the in-flight ddcutil call so a monitor switch is not blocked
+    behind a straggler from the previous monitor."""
+    proc = _proc
+    if proc is not None and proc.poll() is None:
+        proc.kill()
+
+
 def _run(args: list[str], timeout: int = 20) -> str:
     """stdout of a ddcutil call, or "" when it cannot run."""
-    try:
-        return subprocess.run(["ddcutil", *args], capture_output=True,
-                              text=True, timeout=timeout).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    res = _popen(args, timeout)
+    return res.stdout if res is not None else ""
 
 
 def find_displays() -> dict[str, int]:
@@ -57,12 +92,8 @@ def find_displays() -> dict[str, int]:
 
     Empty dict when ddcutil is missing or no DDC display answers.
     """
-    try:
-        out = subprocess.run(
-            ["ddcutil", "detect"], capture_output=True, text=True, timeout=30
-        ).stdout
-    except (OSError, subprocess.SubprocessError):
-        return {}
+    res = _popen(["detect"], 30)
+    out = res.stdout if res is not None else ""
     result: dict[str, int] = {}
     number: int | None = None
     for line in out.splitlines():
@@ -89,23 +120,13 @@ def get_gamma(display: int) -> int | None:
     return int(m.group(1), 16) if m else None
 
 
-def gamma_presets(display: int) -> list[int]:
-    """Gamma preset SL bytes, in the order the monitor lists them.
+def capabilities(display: int) -> str:
+    """Raw `ddcutil capabilities` output for one display, or "".
 
-    Read from the feature 72 descriptor in `ddcutil capabilities`.
-    Empty list when the monitor lists none.
+    Fetched once per selection and shared by gamma_presets_from and
+    color_presets_from so the slow dump is not run twice.
     """
-    in_gamma = False
-    for line in _run(["--display", str(display), "capabilities"]).splitlines():
-        m = _FEATURE_RE.match(line)
-        if m:
-            in_gamma = m.group(1).upper() == "72"
-            continue
-        if in_gamma:
-            d = _DESCRIPTOR_RE.search(line)
-            if d:
-                return [int(t, 16) for t in d.group(1).split()]
-    return []
+    return _run(["--display", str(display), "capabilities"], timeout=30)
 
 
 def get_color_preset(display: int) -> int | None:
@@ -118,15 +139,30 @@ def get_color_preset(display: int) -> int | None:
     return int(m.group(1), 16) if m else None
 
 
-def color_presets(display: int) -> list[tuple[int, str]]:
-    """Color preset (SL byte, label) pairs from the feature 14 Values
-    table in `ddcutil capabilities`, minus the "user" entries.
+def gamma_presets_from(caps: str) -> list[int]:
+    """Gamma preset SL bytes from a capabilities dump, in listed order.
 
-    Empty list when the monitor lists none.
+    Read from the feature 72 descriptor. Empty list when absent.
     """
+    in_gamma = False
+    for line in caps.splitlines():
+        m = _FEATURE_RE.match(line)
+        if m:
+            in_gamma = m.group(1).upper() == "72"
+            continue
+        if in_gamma:
+            d = _DESCRIPTOR_RE.search(line)
+            if d:
+                return [int(t, 16) for t in d.group(1).split()]
+    return []
+
+
+def color_presets_from(caps: str) -> list[tuple[int, str]]:
+    """Color preset (SL byte, label) pairs from a capabilities dump,
+    minus the "user" entries. Empty list when absent."""
     in_feature = False
     result: list[tuple[int, str]] = []
-    for line in _run(["--display", str(display), "capabilities"]).splitlines():
+    for line in caps.splitlines():
         m = _FEATURE_RE.match(line)
         if m:
             in_feature = m.group(1).upper() == "14"
@@ -153,11 +189,5 @@ def set_value(display: int, code: str, value: int) -> bool:
         arg = f"x{value:02x}"
     else:
         arg = str(value)
-    try:
-        proc = subprocess.run(
-            ["ddcutil", "--display", str(display), "setvcp", code, arg],
-            capture_output=True, text=True, timeout=20,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return proc.returncode == 0
+    res = _popen(["--display", str(display), "setvcp", code, arg], 20)
+    return res is not None and res.returncode == 0
